@@ -21,7 +21,7 @@ const Todo = () => {
     const [storedUuid, setStoredUuid] = useState<string | null>(null);
     const [storedUsername, setStoredUsername] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+    const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 
     const fetchTasks = async (userUuid: string) => {
         const response = await fetch(`${API_URL}/api/users/${userUuid}/tasks`);
@@ -34,9 +34,13 @@ const Todo = () => {
 
     useEffect(() => {
         setMounted(true);
-        setStoredUuid(localStorage.getItem('uuid'));
-        setStoredUsername(localStorage.getItem('username'));
-        fetchTasks(localStorage.getItem('uuid')!);
+        const uuid = localStorage.getItem('uuid');
+        const username = localStorage.getItem('username');
+        setStoredUuid(uuid);
+        setStoredUsername(username);
+        if (uuid) {
+            fetchTasks(uuid);
+        }
     }, []);
 
     // Prevent hydration mismatch by not rendering until mounted
