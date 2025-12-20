@@ -2,6 +2,7 @@
   "name": "progressive-web-app",
   "version": "0.1.0",
   "private": true,
+  "server": "server/index.ts",
   "scripts": {
     "dev": "next dev",
     "server": "bun server/index.ts",
