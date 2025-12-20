@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Navigator from './navigator'
 import { Input } from "@/components/ui/input"
-import { ArrowUpIcon, ArrowRightIcon } from "lucide-react"
+import { ArrowUpIcon, ArrowRightIcon, Trash2Icon } from "lucide-react"
 import {
     InputGroupButton,
 } from "@/components/ui/input-group"
@@ -15,17 +15,27 @@ import { Label } from "@/components/ui/label"
 const Todo = () => {
     const [isOnline, setIsOnline] = useState(true);
     const [task, setTask] = useState("");
-    const [tasks, setTasks] = useState<Array<{ id: number; text: string; completed: boolean }>>([]);
+    const [tasks, setTasks] = useState<Array<{ id: string; title: string; status: string; completed: boolean }>>([]);
     const [uuid, setUuid] = useState<string | null>(null);
     const [username, setUsername] = useState<string>("");
     const [storedUuid, setStoredUuid] = useState<string | null>(null);
     const [storedUsername, setStoredUsername] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
 
+    const fetchTasks = async (userUuid: string) => {
+        const response = await fetch(`http://localhost:3001/api/users/${userUuid}/tasks`);
+        if (!response.ok) {
+            throw new Error('Failed to fetch tasks');
+        }
+        const data = await response.json();
+        setTasks(data);
+    }
+
     useEffect(() => {
         setMounted(true);
         setStoredUuid(localStorage.getItem('uuid'));
         setStoredUsername(localStorage.getItem('username'));
+        fetchTasks(localStorage.getItem('uuid')!);
     }, []);
 
     // Prevent hydration mismatch by not rendering until mounted
@@ -33,30 +43,110 @@ const Todo = () => {
         return null;
     }
 
-    const createUser = (e: React.FormEvent) => {
+    const createUser = async (e: React.FormEvent) => {
         e.preventDefault();
-        setUuid(crypto.randomUUID());
-        localStorage.setItem('uuid', uuid || crypto.randomUUID());
+        const newUuid = crypto.randomUUID();
+        setUuid(newUuid);
+        localStorage.setItem('uuid', newUuid);
         localStorage.setItem('username', username);
 
-        setStoredUuid(localStorage.getItem('uuid'));
-        setStoredUsername(localStorage.getItem('username'));
+        setStoredUuid(newUuid);
+        setStoredUsername(username);
+
+        try {
+            const response = await fetch('http://localhost:3001/api/users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ uuid: newUuid, username }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to create user');
+            }
+
+            toast.success("User created successfully! ", {
+                description: username,
+            });
+        } catch (error) {
+            console.error('Error creating user:', error);
+            toast.error("Failed to create user", {
+                description: "Please try again",
+            });
+        }
     };
 
-    const addTask = (e: React.FormEvent) => {
+    const addTask = async (e: React.FormEvent) => {
         e.preventDefault();
         if (task.trim() === "") return;
         const t = {
-            id: Date.now(),
-            text: task.trim(),
+            id: Date.now().toString(),
+            title: task.trim(),
+            status: "pending",
             completed: false
         };
-        setTasks(prevTasks => [...prevTasks, t]);
-        toast.success("Task added successfully! ", {
-            description: t.text,
-        });
-        setTask("");
+
+        try {
+            const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ task: t }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to add task');
+            }
+
+            setTasks(prevTasks => [...prevTasks, t]);
+            toast.success("Task added successfully! ", {
+                description: t.title,
+            });
+            setTask("");
+        } catch (error) {
+            console.error('Error adding task:', error);
+            toast.error("Failed to add task", {
+                description: "Please try again",
+            });
+        }
     };
+
+    const toggleTaskStatus = async (task: { id: string; title: string; status: string; completed: boolean }) => {
+        const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks/${task.id}/status`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: task.status === "pending" ? "completed" : "pending" }),
+        });
+        if (!response.ok) {
+            console.error('Failed to update task status');
+            return;
+        } else {
+            const updatedTasks = tasks.map(t => {
+                if (t.id === task.id) {
+                    return { ...t, status: task.status === "pending" ? "completed" : "pending", completed: !t.completed };
+                }
+                return t;
+            });
+            setTasks(updatedTasks);
+        }
+    }
+
+    const deleteTask = async (taskId: string) => {
+        const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks/${taskId}`, {
+            method: 'DELETE',
+        });
+        if (!response.ok) {
+            console.error('Failed to delete task');
+            return;
+        } else {
+            const updatedTasks = tasks.filter(t => t.id !== taskId);
+            setTasks(updatedTasks);
+        }
+    }
 
     if (storedUuid) return (
         <div className="relative flex min-h-screen border-4 items-center justify-center">
@@ -69,7 +159,7 @@ const Todo = () => {
                 <div className="flex items-center justify-between gap-60">
                     <div className="space-y-2">
                         <div className="flex items-baseline gap-2">
-                            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Welcome back,</span>
+                            <span className="text-md font-medium text-gray-500 dark:text-gray-400">👋 Welcome back,</span>
                             <span className="text-base font-semibold text-gray-900 dark:text-white">{storedUsername}</span>
                         </div>
                         <h1 className="text-5xl font-bold tracking-tight text-gray-900 dark:text-white">
@@ -108,15 +198,18 @@ const Todo = () => {
                     </InputGroupButton>
                 </form>
 
-                <div className='max-h-96 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'>
+                <div className='space-y-3 max-h-96 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'>
                     {
                         tasks && tasks.map((task, index) => (
-                            <div key={index} className="flex items-center justify-between pb-4">
-                                <span className='flex items-center'>
-                                    <Checkbox value={task.text} id={`index-${index}`} />
-                                    <Label htmlFor={`index-${index}`} className="ml-2 text-base text-gray-700 dark:text-gray-300">{task.text}</Label>
+                            <div key={index} className="group flex items-center justify-between bg-white p-4 shadow-sm transition-all hover:shadow-md hover:border-gray-300 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700">
+                                <div className='flex items-center gap-3 flex-1 min-w-0'>
+                                    <Checkbox checked={task.completed} onCheckedChange={() => toggleTaskStatus(task)} value={task.title} id={`index-${index}`} className="shrink-0" />
+                                    <Label htmlFor={`index-${index}`} className="cursor-pointer text-base font-medium text-gray-900 dark:text-white truncate">{task.title}</Label>
+                                </div>
+                                <span className='shrink-0 ml-4 rounded-lg bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400'>
+                                    {new Date(Number(task.id)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric' })}
                                 </span>
-                                <p className='text-gray-600 italic text-sm'>added on {new Date(task.id).toLocaleString()}</p>
+                                <Trash2Icon className="h-4 w-4 ml-2 inline-block cursor-pointer text-red-500 hover:text-red-600" onClick={()=>deleteTask(task.id)}/>
                             </div>
                         ))
                     }
