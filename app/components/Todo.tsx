@@ -68,6 +68,7 @@ const Todo = () => {
             toast.success("User created successfully! ", {
                 description: username,
             });
+            
         } catch (error) {
             console.error('Error creating user:', error);
             toast.error("Failed to create user", {
