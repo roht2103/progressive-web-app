@@ -21,9 +21,10 @@ const Todo = () => {
     const [storedUuid, setStoredUuid] = useState<string | null>(null);
     const [storedUsername, setStoredUsername] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
     const fetchTasks = async (userUuid: string) => {
-        const response = await fetch(`http://localhost:3001/api/users/${userUuid}/tasks`);
+        const response = await fetch(`${API_URL}/api/users/${userUuid}/tasks`);
         if (!response.ok) {
             throw new Error('Failed to fetch tasks');
         }
@@ -54,7 +55,7 @@ const Todo = () => {
         setStoredUsername(username);
 
         try {
-            const response = await fetch('http://localhost:3001/api/users', {
+            const response = await fetch(`${API_URL}/api/users`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -68,7 +69,7 @@ const Todo = () => {
             toast.success("User created successfully! ", {
                 description: username,
             });
-            
+
         } catch (error) {
             console.error('Error creating user:', error);
             toast.error("Failed to create user", {
@@ -88,7 +89,7 @@ const Todo = () => {
         };
 
         try {
-            const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks`, {
+            const response = await fetch(`${API_URL}/api/users/${storedUuid}/tasks`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -114,7 +115,7 @@ const Todo = () => {
     };
 
     const toggleTaskStatus = async (task: { id: string; title: string; status: string; completed: boolean }) => {
-        const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks/${task.id}/status`, {
+        const response = await fetch(`${API_URL}/api/users/${storedUuid}/tasks/${task.id}/status`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ const Todo = () => {
     }
 
     const deleteTask = async (taskId: string) => {
-        const response = await fetch(`http://localhost:3001/api/users/${storedUuid}/tasks/${taskId}`, {
+        const response = await fetch(`${API_URL}/api/users/${storedUuid}/tasks/${taskId}`, {
             method: 'DELETE',
         });
         if (!response.ok) {
@@ -209,7 +210,7 @@ const Todo = () => {
                                 <span className='shrink-0 ml-4 rounded-lg bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400'>
                                     {new Date(Number(task.id)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric' })}
                                 </span>
-                                <Trash2Icon className="h-4 w-4 ml-2 inline-block cursor-pointer text-red-500 hover:text-red-600" onClick={()=>deleteTask(task.id)}/>
+                                <Trash2Icon className="h-4 w-4 ml-2 inline-block cursor-pointer text-red-500 hover:text-red-600" onClick={() => deleteTask(task.id)} />
                             </div>
                         ))
                     }
